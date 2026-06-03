@@ -32,7 +32,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final cartProvider = Provider.of<CartProvider>(context, listen: false);
-
     final user = authProvider.user;
 
     if (user == null) {
@@ -45,64 +44,55 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
-    setState(() {
-      _isAddingToCart = true;
-    });
+    setState(() => _isAddingToCart = true);
 
     try {
-      await cartProvider.addToCart(
-        userId: authProvider.user!.id,
+      // Ensure the add‑to‑cart logic runs off the UI thread
+      await Future.microtask(() => cartProvider.addToCart(
+        userId: user.id,
         productId: widget.product.id,
         name: widget.product.name,
         imageUrl: widget.product.images.isNotEmpty ? widget.product.images.first : '',
         price: widget.product.finalPrice,
         quantity: _selectedQuantity,
-      );
+      ));
 
       if (!mounted) return;
 
-      // 🟢 FIX 1: Tân trang SnackBar sang tone tối phối màu Neon chuẩn Cyberpunk chống tràn nền trắng
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: _cardColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(12),
-          content: Text(
-            'Đã thêm $_selectedQuantity ${widget.product.name} vào giỏ hàng',
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: _cardColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            margin: const EdgeInsets.all(12),
+            content: Text(
+              'Đã thêm $_selectedQuantity ${widget.product.name} vào giỏ hàng',
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+            ),
+            action: SnackBarAction(
+              label: 'Xem giỏ',
+              textColor: _neonPink,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CartScreen()),
+              ),
+            ),
           ),
-          action: SnackBarAction(
-            label: 'Xem giỏ',
-            textColor: _neonPink, // Điểm nhấn chữ Hồng Neon rực rỡ
-            onPressed: () {
-              Navigator.push(
-                context, 
-                MaterialPageRoute(builder: (context) => const CartScreen()),
-              );
-            },
-          ),
-        ),
-      );
+        );
     } catch (e) {
       if (!mounted) return;
-      print('Error adding to cart: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: const Color(0xFFEF4444).withOpacity(0.9), // Đỏ cảnh báo hệ thống
+          backgroundColor: const Color(0xFFEF4444).withOpacity(0.9),
           content: Text('Thêm vào giỏ hàng thất bại: $e', style: const TextStyle(color: Colors.white)),
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          _isAddingToCart = false;
-        });
-      }
+      if (mounted) setState(() => _isAddingToCart = false);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final images = widget.product.images;

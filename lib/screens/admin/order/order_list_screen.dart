@@ -24,13 +24,14 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF0F0C1B),
       appBar: AppBar(
         title: const Text('Order Management'),
-        backgroundColor: Colors.transparent, // Làm trong suốt AppBar
+        backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         titleTextStyle: const TextStyle(
-          color: Colors.purpleAccent, // Chuyển tiêu đề sang màu Tím Neon sáng
+          color: Colors.purpleAccent,
           fontWeight: FontWeight.bold,
           fontSize: 20,
         ),
@@ -39,127 +40,97 @@ class _OrdersListScreenState extends State<OrdersListScreen> {
       body: Consumer<OrderAdminProvider>(
         builder: (context, provider, _) {
           if (provider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator(color: Colors.purpleAccent));
           }
 
           if (provider.orders.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.receipt_long, size: 80, color: Colors.grey.shade400),
-                  const SizedBox(height: 16),
-                  const Text('Chưa có đơn hàng nào', style: TextStyle(fontSize: 18)),
-                ],
-              ),
+            return const Center(
+              child: Text('No orders available.', style: TextStyle(color: Colors.white70)),
             );
           }
 
           return RefreshIndicator(
             onRefresh: () => provider.fetchAllOrders(),
+            color: Colors.purpleAccent,
             child: ListView.builder(
-              padding: const EdgeInsets.all(16),
               itemCount: provider.orders.length,
+              padding: const EdgeInsets.all(12),
               itemBuilder: (context, index) {
                 final order = provider.orders[index];
                 return Card(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  elevation: 3,
+                  color: const Color(0xFF1E1A3A),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: Colors.white.withOpacity(0.05)),
+                  ),
+                  margin: const EdgeInsets.only(bottom: 12),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Header - ID & Trạng thái đơn hàng
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Đơn hàng #${order.id}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
+                              'Order ID: ${order.id.substring(0, order.id.length > 8 ? 8 : order.id.length)}...',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                             ),
-                            Chip(
-                              label: Text(order.status.displayName),
-                              backgroundColor: order.status.color.withOpacity(0.15),
-                              labelStyle: TextStyle(
-                                color: order.status.color,
-                                fontWeight: FontWeight.bold,
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: order.status.color.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: order.status.color.withOpacity(0.5)),
+                              ),
+                              child: Text(
+                                order.status.displayName,
+                                style: TextStyle(color: order.status.color, fontWeight: FontWeight.bold, fontSize: 12),
                               ),
                             ),
                           ],
                         ),
-
-                        const Divider(),
-
-                        // Thông tin khách hàng nhận hàng
-                        Text(
-                          'Khách hàng: ${order.fullName ?? 'Chưa cập nhật'}', 
-                          style: const TextStyle(fontWeight: FontWeight.w500),
-                        ),
-                        Text('SĐT: ${order.phone ?? 'Chưa có'}'),
-                        Text('Địa chỉ: ${order.address ?? 'Chưa có'}'),
-                        const SizedBox(height: 8),
-
-                        // Tổng tiền đơn hàng (Đã bọc an toàn Null-Safety)
-                        Text(
-                          'Tổng tiền: ${(order.totalAmount ?? 0).toStringAsFixed(0)} ₫',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red,
-                          ),
-                        ),
-
+                        const Divider(color: Colors.white12, height: 20),
+                        Text('Customer: ${order.fullName}', style: const TextStyle(color: Colors.white70)),
+                        Text('Phone: ${order.phone}', style: const TextStyle(color: Colors.white70)),
+                        Text('Total: \$${order.totalAmount.toStringAsFixed(2)}', style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 15)),
                         const SizedBox(height: 12),
 
-                        // Danh sách chi tiết sản phẩm trong đơn hàng
-                        const Text('Sản phẩm:', style: TextStyle(fontWeight: FontWeight.bold)),
-                        ...order.items.map((item) {
-                          final double itemPrice = item.price ?? 0;
-                          final int itemQuantity = item.quantity ?? 0;
-                          final double currentTotal = itemPrice * itemQuantity;
-                          
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '${item.productName ?? 'Sản phẩm không tên'} (x$itemQuantity) - ${currentTotal.toStringAsFixed(0)} ₫',
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                          );
-                        }),
-
-                        const SizedBox(height: 16),
-
-                        // Thanh cuộn ngang chứa danh sách các nút cập nhật trạng thái nhanh
+                        // Khu vực các nút bấm hành động cập nhật trạng thái của Admin
+                        const Text('Update Status Action:', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                        const SizedBox(height: 6),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: OrderStatus.values.map((status) {
-                              final isCurrent = order.status == status;
+                              final isCurrentStatus = order.status == status;
                               return Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: OutlinedButton(
-                                  onPressed: isCurrent
+                                  onPressed: isCurrentStatus
                                       ? null
                                       : () async {
-                                          final success = await provider.updateOrderStatus(order.id, status);
-                                          if (success && mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text('Đã cập nhật thành ${status.displayName}'),
-                                                backgroundColor: Colors.green,
-                                              ),
-                                            );
-                                          }
-                                        },
+                                    final success = await provider.updateOrderStatus(order.id, status);
+                                    if (success && mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(status == OrderStatus.paid
+                                              ? '💸 Order Marked as PAID successfully! User notified.'
+                                              : 'Status updated to ${status.displayName}'),
+                                          backgroundColor: status == OrderStatus.paid ? Colors.green : Colors.purple,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
+                                  },
                                   style: OutlinedButton.styleFrom(
-                                    side: BorderSide(color: status.color),
-                                    foregroundColor: status.color, // Đồng bộ màu chữ theo màu viền trạng thái
+                                    side: BorderSide(color: isCurrentStatus ? Colors.grey : status.color),
+                                    backgroundColor: isCurrentStatus ? Colors.white10 : Colors.transparent,
                                   ),
-                                  child: Text(status.displayName),
+                                  child: Text(
+                                    status.displayName,
+                                    style: TextStyle(color: isCurrentStatus ? Colors.grey : status.color),
+                                  ),
                                 ),
                               );
                             }).toList(),

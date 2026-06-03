@@ -66,10 +66,12 @@ class _EditProductScreenState extends State<EditProductScreen> {
       category: _categoryController.text.trim(),
       brand: _brandController.text.trim(),
       stock: int.parse(_stockController.text),
-      images: _imageUrlController.text.trim(),
+      imageUrl: _imageUrlController.text.trim(),
     );
 
     if (success) {
+      // Refresh product list after editing
+      await productProvider.refreshProducts();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Product core synchronized successfully'),

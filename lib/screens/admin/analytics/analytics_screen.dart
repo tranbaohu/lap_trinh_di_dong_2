@@ -26,81 +26,107 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF0F0C1B),
       appBar: AppBar(
-       title: const Text(' Data Analytics'),
-        backgroundColor: Colors.transparent, // Làm trong suốt AppBar
+        title: const Text('Data Analytics'),
+        backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         titleTextStyle: const TextStyle(
-          color: Colors.purpleAccent, // Chuyển tiêu đề sang màu Tím Neon sáng
+          color: Colors.purpleAccent,
           fontWeight: FontWeight.bold,
           fontSize: 20,
         ),
         iconTheme: const IconThemeData(color: Colors.purpleAccent),
       ),
       body: Consumer2<OrderAdminProvider, UserAdminProvider>(
-        builder: (context, orderProvider, userProvider, child) {
+        builder: (context, orderProvider, userProvider, _) {
           if (orderProvider.isLoading || userProvider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator(color: Colors.purpleAccent));
           }
 
           final orders = orderProvider.orders;
+          final users = userProvider.users;
 
-          // Tính toán số lượng tổng quan
-          final totalOrders = orders.length;
-          final totalUsers = userProvider.users.length;
+          // CHỈ TÍNH DOANH THU TỪ CÁC ĐƠN HÀNG ĐÃ THANH TOÁN (status == OrderStatus.paid)
+          final paidOrders = orders.where((o) => o.status == OrderStatus.paid).toList();
+          final double totalRevenue = paidOrders.fold(0.0, (sum, item) => sum + item.totalAmount);
 
-          final deliveredOrders = orders.where((o) => o.status == OrderStatus.delivered).toList();
-          final pendingOrders = orders.where((o) => o.status == OrderStatus.pending).length;
+          // Đếm số lượng theo các trạng thái khác nhau để trực quan hóa
+          final pendingCount = orders.where((o) => o.status == OrderStatus.pending).length;
+          final paidCount = paidOrders.length;
+          final cancelledCount = orders.where((o) => o.status == OrderStatus.cancelled).length;
 
-          // Xử lý Null Safety an toàn khi fold dữ liệu doanh thu
-          final totalRevenue = deliveredOrders.fold<double>(0.0, (sum, o) => sum + (o.totalAmount ?? 0.0));
-          final potentialRevenue = orders.fold<double>(0.0, (sum, o) => sum + (o.totalAmount ?? 0.0));
-
-          final avgOrderValue = deliveredOrders.isNotEmpty ? totalRevenue / deliveredOrders.length : 0.0;
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Tổng quan cửa hàng', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 20),
-
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.4, // Tăng tỷ lệ để thẻ có thêm không gian chiều dọc, tránh overflow
-                  children: [
-                    _buildStatCard(Icons.attach_money, 'Doanh thu thực tế', '${totalRevenue.toStringAsFixed(0)} ₫', Colors.green),
-                    _buildStatCard(Icons.pending_actions, 'Doanh thu tiềm năng', '${potentialRevenue.toStringAsFixed(0)} ₫', Colors.orange),
-                    _buildStatCard(Icons.receipt_long, 'Tổng đơn hàng', totalOrders.toString(), Colors.blue),
-                    _buildStatCard(Icons.people, 'Người dùng', totalUsers.toString(), Colors.purple),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
-                Card(
-                  elevation: 2,
-                  child: Padding(
+          return RefreshIndicator(
+            onRefresh: () async {
+              await orderProvider.fetchAllOrders();
+              await userProvider.fetchUsers();
+            },
+            color: Colors.purpleAccent,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 1.1,
+                    children: [
+                      _buildStatCard(
+                        'Total Revenue',
+                        '\$${totalRevenue.toStringAsFixed(2)}',
+                        Icons.monetization_on,
+                        Colors.greenAccent,
+                      ),
+                      _buildStatCard(
+                        'Total Users',
+                        '${users.length}',
+                        Icons.people,
+                        Colors.blueAccent,
+                      ),
+                      _buildStatCard(
+                        'Total Orders',
+                        '${orders.length}',
+                        Icons.shopping_bag,
+                        Colors.purpleAccent,
+                      ),
+                      _buildStatCard(
+                        'Successful Paid',
+                        '$paidCount',
+                        Icons.assignment_turned_in,
+                        Colors.tealAccent,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Order Status Distribution',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
                     padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E1A3A),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Chi tiết', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 12),
-                        _buildDetailRow('Đơn đang chờ', pendingOrders.toString(), Colors.orange),
-                        _buildDetailRow('Đơn đã hoàn thành', deliveredOrders.length.toString(), Colors.green),
-                        _buildDetailRow('Giá trị đơn trung bình', '${avgOrderValue.toStringAsFixed(0)} ₫', Colors.indigo),
+                        _buildDetailRow('Unpaid / Pending Orders', '$pendingCount', Colors.orange),
+                        const Divider(color: Colors.white12),
+                        _buildDetailRow('Paid Orders', '$paidCount', Colors.green),
+                        const Divider(color: Colors.white12),
+                        _buildDetailRow('Cancelled Orders', '$cancelledCount', Colors.red),
                       ],
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -108,28 +134,32 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  Widget _buildStatCard(IconData icon, String title, String value, Color color) {
+  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
     return Card(
+      color: const Color(0xFF1E1A3A),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withOpacity(0.05)),
+      ),
       elevation: 3,
       child: Padding(
-        padding: const EdgeInsets.all(12), // Giảm bớt padding để tối ưu không gian hiển thị text
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween, // Đảm bảo các widget dãn đều mà không bị tràn
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Icon(icon, size: 28, color: color),
             const SizedBox(height: 4),
-            // Sử dụng FittedBox để tự động co chữ nhỏ lại nếu dãy số doanh thu quá dài (tránh vỡ giao diện)
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                value, 
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                value,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
               ),
             ),
             Text(
-              title, 
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              title,
+              style: const TextStyle(color: Colors.white54, fontSize: 13),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -141,12 +171,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   Widget _buildDetailRow(String label, String value, Color color) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 15)),
-          Text(value, style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 15)),
+          Text(label, style: const TextStyle(fontSize: 14, color: Colors.white70)),
+          Text(
+            value,
+            style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16),
+          ),
         ],
       ),
     );

@@ -179,7 +179,7 @@ class ProfileScreen extends StatelessWidget {
                         () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const ChatScreen()),
+                        MaterialPageRoute(builder: (context) => const UserChatScreen()),
                       );
                     },
                   ),

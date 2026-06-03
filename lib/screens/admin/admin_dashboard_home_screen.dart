@@ -4,10 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:doan_lttdd/provider/admin_auth_provide.dart';
 import 'package:doan_lttdd/provider/user_admin_provider.dart';
+import 'package:doan_lttdd/provider/product_admin_provider.dart';
 import 'package:doan_lttdd/screens/admin/user/user_list_screen.dart';
 import 'package:doan_lttdd/screens/admin/order/order_list_screen.dart';
 import 'package:doan_lttdd/screens/admin/analytics/analytics_screen.dart';
-
+import 'package:doan_lttdd/models/order_model.dart';
+import 'package:doan_lttdd/provider/order_provider.dart';
+import 'package:doan_lttdd/provider/auth_provider.dart';
+import 'package:doan_lttdd/models/order_model.dart';   // cho OrderStatus
+import 'package:doan_lttdd/provider/order_provider.dart';
+import 'package:doan_lttdd/provider/chat_provider.dart';
+import 'package:doan_lttdd/models/message_model.dart';
+import 'package:doan_lttdd/screens/admin/admin_chat_screen.dart';
 class AdminDashboardHomeScreen extends StatefulWidget {
   const AdminDashboardHomeScreen({Key? key}) : super(key: key);
 
@@ -21,20 +29,29 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final adminAuth = context.read<AdminAuthProvider>();
+    final orderProvider = context.watch<OrderProvider>();
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0C1B), // Tông màu nền tối sâu thẳm giống hệt User
+      backgroundColor: const Color(0xFF0F0C1B),
+      // Tông màu nền tối sâu thẳm giống hệt User
       appBar: AppBar(
         title: ShaderMask(
-          shaderCallback: (bounds) => const LinearGradient(
-            colors: [Color(0xFFD946EF), Color(0xFF8B5CF6)], // Hồng và Tím Cyberpunk rực rỡ
-          ).createShader(bounds),
+          shaderCallback: (bounds) =>
+              const LinearGradient(
+                colors: [
+                  Color(0xFFD946EF),
+                  Color(0xFF8B5CF6)
+                ], // Hồng và Tím Cyberpunk rực rỡ
+              ).createShader(bounds),
           child: const Text(
             'Easy Control Panel',
-            style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1),
+            style: TextStyle(fontWeight: FontWeight.w900,
+                color: Colors.white,
+                letterSpacing: 1),
           ),
         ),
         elevation: 0,
-        backgroundColor: const Color(0xFF16122C).withOpacity(0.4), // AppBar kính mờ
+        backgroundColor: const Color(0xFF16122C).withOpacity(0.4),
+        // AppBar kính mờ
         flexibleSpace: ClipRRect(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
@@ -49,7 +66,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
               decoration: BoxDecoration(
                 color: const Color(0xFFD946EF).withOpacity(0.1),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFD946EF).withOpacity(0.3)),
+                border: Border.all(
+                    color: const Color(0xFFD946EF).withOpacity(0.3)),
               ),
               child: Row(
                 children: [
@@ -57,7 +75,9 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                   const SizedBox(width: 6),
                   Text(
                     'Admin: ${adminAuth.adminName}',
-                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -70,12 +90,14 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
             ),
             child: PopupMenuButton<int>(
               icon: const Icon(Icons.more_vert, color: Colors.white),
-              itemBuilder: (BuildContext context) => <PopupMenuEntry<int>>[
+              itemBuilder: (BuildContext context) =>
+              <PopupMenuEntry<int>>[
                 PopupMenuItem<int>(
                   value: 0,
                   child: Row(
                     children: const [
-                      Icon(Icons.person_outline_rounded, color: Colors.white70, size: 18),
+                      Icon(Icons.person_outline_rounded, color: Colors.white70,
+                          size: 18),
                       SizedBox(width: 8),
                       Text('Profile', style: TextStyle(color: Colors.white)),
                     ],
@@ -90,7 +112,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                   value: 1,
                   child: Row(
                     children: const [
-                      Icon(Icons.settings_outlined, color: Colors.white70, size: 18),
+                      Icon(Icons.settings_outlined, color: Colors.white70,
+                          size: 18),
                       SizedBox(width: 8),
                       Text('Settings', style: TextStyle(color: Colors.white)),
                     ],
@@ -106,7 +129,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                   value: 2,
                   child: Row(
                     children: const [
-                      Icon(Icons.logout_rounded, color: Colors.redAccent, size: 18),
+                      Icon(Icons.logout_rounded, color: Colors.redAccent,
+                          size: 18),
                       SizedBox(width: 8),
                       Text('Logout', style: TextStyle(color: Colors.redAccent)),
                     ],
@@ -154,7 +178,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF120E25).withOpacity(0.6),
                   border: Border(
-                    right: BorderSide(color: Colors.white.withOpacity(0.05), width: 1),
+                    right: BorderSide(
+                        color: Colors.white.withOpacity(0.05), width: 1),
                   ),
                 ),
                 child: ClipRRect(
@@ -168,7 +193,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                           width: double.infinity,
                           decoration: BoxDecoration(
                             border: Border(
-                              bottom: BorderSide(color: Colors.white.withOpacity(0.05)),
+                              bottom: BorderSide(
+                                  color: Colors.white.withOpacity(0.05)),
                             ),
                           ),
                           child: Column(
@@ -178,7 +204,10 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                                 decoration: const BoxDecoration(
                                   shape: BoxShape.circle,
                                   gradient: LinearGradient(
-                                    colors: [Color(0xFFD946EF), Color(0xFF8B5CF6)],
+                                    colors: [
+                                      Color(0xFFD946EF),
+                                      Color(0xFF8B5CF6)
+                                    ],
                                   ),
                                 ),
                                 child: CircleAvatar(
@@ -203,7 +232,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                adminAuth.adminUser?.email ?? 'admin@cybershop.com',
+                                adminAuth.adminUser?.email ??
+                                    'admin@cybershop.com',
                                 style: TextStyle(
                                   color: Colors.white.withOpacity(0.4),
                                   fontSize: 12,
@@ -215,7 +245,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                         // Danh sách tính năng chính điều hướng (Kén nền chuyển động nhẹ)
                         Expanded(
                           child: ListView(
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 16, horizontal: 12),
                             children: [
                               _buildNavItem(
                                 index: 0,
@@ -233,7 +264,7 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                               const SizedBox(height: 8),
                               _buildNavItem(
                                 index: 2,
-                                icon: Icons.shopping_bag_rounded,
+                                icon: Icons.shopping_basket_rounded,
                                 label: 'Product Management',
                                 onTap: () => setState(() => _selectedIndex = 2),
                               ),
@@ -251,6 +282,13 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                                 label: 'Data Analytics',
                                 onTap: () => setState(() => _selectedIndex = 4),
                               ),
+                              const SizedBox(height: 8),
+                              _buildNavItem(
+                                index: 5,
+                                icon: Icons.analytics_rounded,
+                                label: 'chat',
+                                onTap: () => setState(() => _selectedIndex = 5),
+                              ),
                             ],
                           ),
                         ),
@@ -258,22 +296,30 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
                         Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            border: Border(top: BorderSide(color: Colors.white.withOpacity(0.05))),
+                            border: Border(top: BorderSide(
+                                color: Colors.white.withOpacity(0.05))),
                           ),
                           child: SizedBox(
                             width: double.infinity,
                             height: 46,
                             child: ElevatedButton.icon(
-                              onPressed: () => _handleLogout(context, adminAuth),
-                              icon: const Icon(Icons.logout_rounded, size: 18, color: Colors.white),
+                              onPressed: () =>
+                                  _handleLogout(context, adminAuth),
+                              icon: const Icon(Icons.logout_rounded, size: 18,
+                                  color: Colors.white),
                               label: const Text(
                                 'SYSTEM LOGOUT',
-                                style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1, fontSize: 12),
+                                style: TextStyle(fontWeight: FontWeight.bold,
+                                    letterSpacing: 1,
+                                    fontSize: 12),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFEF4444).withOpacity(0.15),
-                                side: const BorderSide(color: Color(0xFFEF4444), width: 1.2),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                backgroundColor: const Color(0xFFEF4444)
+                                    .withOpacity(0.15),
+                                side: const BorderSide(
+                                    color: Color(0xFFEF4444), width: 1.2),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
                                 elevation: 0,
                               ),
                             ),
@@ -312,13 +358,14 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
         borderRadius: BorderRadius.circular(12),
         gradient: isSelected
             ? LinearGradient(
-                colors: [
-                  const Color(0xFFD946EF).withOpacity(0.2),
-                  const Color(0xFF8B5CF6).withOpacity(0.05),
-                ],
-              )
+          colors: [
+            const Color(0xFFD946EF).withOpacity(0.2),
+            const Color(0xFF8B5CF6).withOpacity(0.05),
+          ],
+        )
             : null,
-        border: isSelected ? Border.all(color: const Color(0xFFD946EF).withOpacity(0.4)) : null,
+        border: isSelected ? Border.all(
+            color: const Color(0xFFD946EF).withOpacity(0.4)) : null,
       ),
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -353,10 +400,46 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
         return _buildOrderManagementContent();
       case 4:
         return _buildAnalyticsContent();
+      case 5:
+        return _buildSupportChatContent();
+
       default:
         return _buildDashboardContent();
     }
   }
+
+
+  Widget _buildSupportChatContent() {
+    return const AdminChatScreen();
+  }
+
+  void _handleLogout(BuildContext context, AdminAuthProvider adminAuth) {
+    showDialog(
+      context: context,
+      builder: (context) =>
+          AlertDialog(
+            title: const Text('Logout'),
+            content: const Text('Are you sure you want to logout?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  adminAuth.logout();
+                  Navigator.pop(context);
+                  Navigator.pushReplacementNamed(context, '/login');
+                },
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                child: const Text('Logout'),
+              ),
+            ],
+          ),
+    );
+  }
+}
+
 
   Widget _buildDashboardContent() {
     return SingleChildScrollView(
@@ -379,30 +462,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
             spacing: 20,
             runSpacing: 20,
             children: [
-              _buildStatCard(
-                icon: Icons.people_alt_rounded,
-                title: 'TOTAL ACTIVE USERS',
-                value: '1,248',
-                color: const Color(0xFF3B82F6), // Xanh Cyan Neon
-              ),
-              _buildStatCard(
-                icon: Icons.shopping_bag_rounded,
-                title: 'TOTAL ACTIVE PRODUCTS',
-                value: '452',
-                color: const Color(0xFF10B981), // Xanh lá Emerald Neon
-              ),
-              _buildStatCard(
-                icon: Icons.receipt_long_rounded,
-                title: 'PENDING ORDERS',
-                value: '28',
-                color: const Color(0xFFF59E0B), // Vàng Amber Neon
-              ),
-              _buildStatCard(
-                icon: Icons.monetization_on_rounded,
-                title: 'MONTHLY REVENUE',
-                value: '142.5M đ',
-                color: const Color(0xFFD946EF), // Hồng Fuchsia Neon
-              ),
+
+
             ],
           ),
         ],
@@ -414,6 +475,8 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
   Widget _buildProductManagementContent() => const ProductsListScreen();
   Widget _buildOrderManagementContent() => const OrdersListScreen();
   Widget _buildAnalyticsContent() => const AnalyticsScreen();
+
+
 
   // Thẻ thống kê kính mờ với viền sáng mỏng theo từng tông màu riêng biệt
   Widget _buildStatCard({
@@ -504,4 +567,3 @@ class _AdminDashboardHomeScreenState extends State<AdminDashboardHomeScreen> {
       ),
     );
   }
-}

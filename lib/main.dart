@@ -18,32 +18,22 @@ import 'package:doan_lttdd/screens/admin/admin_dashboard_home_screen.dart';
 import 'package:doan_lttdd/provider/user_admin_provider.dart';
 import 'package:doan_lttdd/provider/product_admin_provider.dart';
 import 'package:doan_lttdd/provider/order_admin_provider.dart';
-import 'package:path/path.dart';
-
+import 'package:doan_lttdd/provider/chat_provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 void main() async {
-  // Đảm bảo các dịch vụ hệ thống của Flutter đã sẵn sàng
   WidgetsFlutterBinding.ensureInitialized();
-
 
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
 
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
 
-  // Kiểm tra nếu đang chạy trên Web
-  if (kIsWeb) {
-    print("Ứng dụng đang chạy trên Web - Bỏ qua cấu hình SQLite FFI");
-  } else {
-    // Nếu chạy trên Desktop (Windows, Linux, macOS)
-    if (defaultTargetPlatform == TargetPlatform.windows || 
-        defaultTargetPlatform == TargetPlatform.linux || 
-        defaultTargetPlatform == TargetPlatform.macOS) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
-    
-    // Chỉ khởi tạo Database khi không phải là môi trường Web
+  if (!kIsWeb) {
     await DatabaseHelper.instance.initDatabase();
   }
 
@@ -65,53 +55,32 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AdminAuthProvider()),
         ChangeNotifierProvider(create: (_) => UserAdminProvider()),
         ChangeNotifierProvider(create: (_) => ProductAdminProvider()),
-        ChangeNotifierProvider(create: (_) => OrderAdminProvider()), 
+        ChangeNotifierProvider(create: (_) => OrderAdminProvider()),
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
       ],
       child: MaterialApp(
         title: 'Premium Cyber Store',
         debugShowCheckedModeBanner: false,
-        
-        // CẤU HÌNH THEME ĐỒNG BỘ DARK THEME PREMIUM PURPLE-PINK
-        themeMode: ThemeMode.dark, // Ép ứng dụng luôn hiển thị chế độ tối
+        themeMode: ThemeMode.dark,
         darkTheme: ThemeData(
           brightness: Brightness.dark,
-          
-          // Nền tối Cyberpunk sâu thẳm pha ánh tím đêm
-          scaffoldBackgroundColor: const Color(0xFF0F0C1B), 
-          
-          // Định nghĩa cặp màu Gradient chủ đạo của toàn hệ thống
-          primaryColor: const Color(0xFFD946EF), // Neon Pink (Hồng)
+          scaffoldBackgroundColor: const Color(0xFF0F0C1B),
+          primaryColor: const Color(0xFFD946EF),
           colorScheme: const ColorScheme.dark(
-            primary: Color(0xFFD946EF),    // Pink
-            secondary: Color(0xFF8B5CF6),  // Purple (Tím)
-            surface: Color(0xFF1E1A33),    // Màu nền bổ trợ cho các card thường
+            primary: Color(0xFFD946EF),
+            secondary: Color(0xFF8B5CF6),
+            surface: Color(0xFF1E1A33),
           ),
-          
-          // Cấu hình nền cho các ô card kính mờ mặc định (Glassmorphism base)
-          cardColor: Colors.white.withOpacity(0.06), 
-          
-          // Định dạng chữ chung toàn App mượt mà, sắc nét
-          fontFamily: 'Poppins', 
-          textTheme: const TextTheme(
-            bodyLarge: TextStyle(color: Colors.white70),
-            bodyMedium: TextStyle(color: Colors.white60),
-          ),
-          
-          // Thiết kế thanh AppBar dạng trong suốt sang trọng
+          cardColor: Colors.white.withOpacity(0.06),
+          fontFamily: 'Poppins',
           appBarTheme: const AppBarTheme(
             backgroundColor: Colors.transparent,
             elevation: 0,
             centerTitle: true,
-            titleTextStyle: TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+            titleTextStyle: TextStyle(fontFamily: 'Poppins', fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
             iconTheme: IconThemeData(color: Colors.white),
           ),
         ),
-        
         home: const SplashScreen(),
         routes: {
           '/home': (context) => const HomeScreen(),

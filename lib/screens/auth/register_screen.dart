@@ -60,13 +60,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       print('✅ Auth register thành công');
 
       if (mounted && authProvider.isAuthenticated) {
-        // 2. Thêm vào User Management của Admin
-        final success = await userAdminProvider.addUser(
-          email: _emailController.text.trim(),
-          name: _nameController.text.trim(),
-        );
+        // 2. Refresh danh sách User Management của Admin
+        await userAdminProvider.refreshUsers();
 
-        print('✅ Thêm vào UserAdminProvider: $success');
         print('👥 Tổng số user hiện tại: ${userAdminProvider.users.length}');
 
         if (mounted) {

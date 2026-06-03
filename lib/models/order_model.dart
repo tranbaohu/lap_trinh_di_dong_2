@@ -52,6 +52,7 @@ enum OrderStatus {
   processing,
   shipped,
   delivered,
+  paid,
   cancelled;
 
   String get displayName {
@@ -66,6 +67,8 @@ enum OrderStatus {
         return 'Shipped';
       case OrderStatus.delivered:
         return 'Delivered';
+      case OrderStatus.paid:
+        return 'Paid'; // Đã xóa dòng return Colors.amber bị thừa ở đây
       case OrderStatus.cancelled:
         return 'Cancelled';
     }
@@ -83,6 +86,8 @@ enum OrderStatus {
         return Colors.cyan;
       case OrderStatus.delivered:
         return Colors.green;
+      case OrderStatus.paid:
+        return Colors.amber; // Đã xóa dòng return 'Paid' bị thừa ở đây
       case OrderStatus.cancelled:
         return Colors.red;
     }

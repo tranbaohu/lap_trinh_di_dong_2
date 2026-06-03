@@ -306,11 +306,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
         return Icons.local_shipping;
       case OrderStatus.delivered:
         return Icons.done_all;
+      case OrderStatus.paid:        // <--- Thêm case này vào để hết lỗi
+        return Icons.payment;       // Bạn có thể đổi sang Icon khác nếu muốn (ví Icons.monetization_on, Icons.paid...)
       case OrderStatus.cancelled:
         return Icons.cancel;
     }
   }
-
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }

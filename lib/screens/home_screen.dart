@@ -3,6 +3,7 @@ import 'package:doan_lttdd/models/product_model.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:doan_lttdd/provider/product_provider.dart';
+import 'package:doan_lttdd/provider/product_admin_provider.dart';
 import 'package:doan_lttdd/provider/auth_provider.dart';
 import 'package:doan_lttdd/provider/cart_provider.dart';
 import 'package:doan_lttdd/screens/product_detail_screen.dart';
@@ -11,7 +12,6 @@ import 'package:doan_lttdd/screens/profile_screen.dart';
 import 'package:doan_lttdd/screens/wishlist_screen.dart';
 import 'package:doan_lttdd/widgets/product_card.dart';
 import 'package:doan_lttdd/widgets/category_chip.dart';
-import 'package:doan_lttdd/widgets/search_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,13 +22,18 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int _currentIndex = 0;
+
+  // Đồng bộ danh mục hiển thị (bao gồm chữ thường từ API và chữ hoa từ Local Admin)
   final List<String> _categories = [
     'All',
+    'Electronics',
+    'Fashion',
     "men's clothing",
     "women's clothing",
-    'electronics',
     'jewelery',
   ];
+
+  String _selectedCategory = 'All';
   bool _isInitialized = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -63,10 +68,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Future<void> _loadData() async {
     final productProvider = Provider.of<ProductProvider>(context, listen: false);
+    final productAdminProvider = Provider.of<ProductAdminProvider>(context, listen: false);
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final cartProvider = Provider.of<CartProvider>(context, listen: false);
 
-    await productProvider.loadProducts();
+    // Tải song song cả dữ liệu từ API mạng và dữ liệu Local của Admin
+    await Future.wait([
+      productProvider.loadProducts(),
+      productAdminProvider.refreshProducts(),
+    ]);
 
     if (authProvider.user != null) {
       await productProvider.loadRecommendedProducts(authProvider.user!.id);
@@ -98,13 +108,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     });
   }
 
+  void _filterByCategory(String category) {
+    setState(() {
+      _selectedCategory = category;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0C1B), // Nền tối sâu thẳm chủ đạo
+      backgroundColor: const Color(0xFF0F0C1B),
       body: Stack(
         children: [
-          // --- HIỆU ỨNG LAYOUT NỀN SÁNG TẠO VỚI GRADIENT & BLUR EFFECTS ---
+          // Hiệu ứng nền Blur nghệ thuật
           Positioned(
             top: -80,
             left: -80,
@@ -113,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               height: 280,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFD946EF).withOpacity(0.14), // Quầng sáng hồng neon
+                color: const Color(0xFFD946EF).withOpacity(0.14),
               ),
             ),
           ),
@@ -125,18 +141,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               height: 350,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF8B5CF6).withOpacity(0.12), // Quầng sáng tím cyber
+                color: const Color(0xFF8B5CF6).withOpacity(0.12),
               ),
             ),
           ),
           Positioned.fill(
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 85, sigmaY: 85), // Hòa trộn màu nền mịn màng
+              filter: ImageFilter.blur(sigmaX: 85, sigmaY: 85),
               child: Container(color: Colors.transparent),
             ),
           ),
 
-          // --- NỘI DUNG CHÍNH CỦA APP ---
+          // Nội dung các tab màn hình chính
           SafeArea(
             bottom: false,
             child: IndexedStack(
@@ -152,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ],
       ),
 
-      // --- BOTTOM NAVIGATION CÓ ANIMATION MƯỢT MÀ & GLASSMORPHISM ---
+      // Thanh điều hướng Bottom Navigation
       bottomNavigationBar: Container(
         margin: const EdgeInsets.only(bottom: 16, left: 16, right: 16),
         decoration: BoxDecoration(
@@ -172,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.04), // Nền kính mờ cho điều hướng
+                color: Colors.white.withOpacity(0.04),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
                   color: Colors.white.withOpacity(0.08),
@@ -195,7 +211,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  // Widget tạo nút điều hướng có hiệu ứng chạy kén nền khi chọn tab
   Widget _buildAnimatedTabItem(int index, IconData icon, String label) {
     final isSelected = _currentIndex == index;
     return GestureDetector(
@@ -207,14 +222,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          // Nếu được chọn, tạo kén màu Hồng-Tím mờ nhẹ
           gradient: isSelected
               ? LinearGradient(
-                  colors: [
-                    const Color(0xFFD946EF).withOpacity(0.25),
-                    const Color(0xFF8B5CF6).withOpacity(0.15),
-                  ],
-                )
+            colors: [
+              const Color(0xFFD946EF).withOpacity(0.25),
+              const Color(0xFF8B5CF6).withOpacity(0.15),
+            ],
+          )
               : null,
         ),
         child: Row(
@@ -252,72 +266,77 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildHomeTab() {
+    // SỬ DỤNG ĐỒNG THỜI CẢ 2 PROVIDER QUA MÔ HÌNH LỒNG NHAU (Hoặc sử dụng MultiProvider)
     return Consumer<ProductProvider>(
-      builder: (context, provider, child) {
-        final filteredBySearch = provider.filteredProducts.where((product) {
-          return _searchQuery.isEmpty ||
-              product.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-              product.description.toLowerCase().contains(_searchQuery.toLowerCase());
-        }).toList();
+      builder: (context, userProvider, child) {
+        return Consumer<ProductAdminProvider>(
+          builder: (context, adminProvider, child) {
 
-        if (provider.isLoading && provider.products.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CircularProgressIndicator(valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFD946EF))),
-                SizedBox(height: 16),
-                Text('Loading products...', style: TextStyle(color: Colors.white60)),
-              ],
-            ),
-          );
-        }
+            // --- GỘP DỮ LIỆU TỪ CẢ 2 PHÍA ---
+            final List<Product> apiProducts = userProvider.products;
+            final List<Product> adminProducts = adminProvider.products;
 
-        if (provider.error != null && provider.products.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
-                const SizedBox(height: 16),
-                Text(
-                  'Error: ${provider.error}',
-                  style: const TextStyle(color: Colors.red),
-                  textAlign: TextAlign.center,
+            // Sử dụng Map với Key là ID để loại bỏ sản phẩm trùng lặp và ưu tiên bản cập nhật local mới nhất
+            final Map<String, Product> mergedMap = {};
+            for (var p in apiProducts) {
+              mergedMap[p.id] = p;
+            }
+            for (var p in adminProducts) {
+              mergedMap[p.id] = p; // Nếu trùng ID, sản phẩm từ Admin Local sẽ ghi đè lên
+            }
+            final List<Product> allProducts = mergedMap.values.toList();
+
+            // --- XỬ LÝ BỘ LỌC DANH MỤC ---
+            final categoryFiltered = allProducts.where((product) {
+              if (_selectedCategory == 'All') return true;
+              return product.category.toLowerCase() == _selectedCategory.toLowerCase();
+            }).toList();
+
+            // --- XỬ LÝ BỘ LỌC TÌM KIẾM ---
+            final filteredBySearch = categoryFiltered.where((product) {
+              return _searchQuery.isEmpty ||
+                  product.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                  product.description.toLowerCase().contains(_searchQuery.toLowerCase());
+            }).toList();
+
+            // Trạng thái Loading (Đợi 1 trong 2 hoặc cả 2 tải xong)
+            if ((userProvider.isLoading || adminProvider.isLoading) && allProducts.isEmpty) {
+              return const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFD946EF))),
+                    SizedBox(height: 16),
+                    Text('Syncing data from Cloud & Local...', style: TextStyle(color: Colors.white60)),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFD946EF),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () => _loadData(),
-                  child: const Text('Retry', style: TextStyle(color: Colors.white)),
-                ),
-              ],
-            ),
-          );
-        }
+              );
+            }
 
-        return RefreshIndicator(
-          color: const Color(0xFFD946EF),
-          backgroundColor: const Color(0xFF1E1A33),
-          onRefresh: _loadData,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              _buildAppBar(),
-              _buildSearchBar(),
-              _buildCategorySection(provider),
-              if (_searchQuery.isNotEmpty)
-                _buildSearchResultSection(filteredBySearch)
-              else ...[
-                _buildRecommendedSection(provider),
-                _buildAllProductsSection(provider, filteredBySearch),
-              ],
-              const SliverToBoxAdapter(child: SizedBox(height: 90)), // Khoảng cách né Bottom Bar
-            ],
-          ),
+            return RefreshIndicator(
+              color: const Color(0xFFD946EF),
+              backgroundColor: const Color(0xFF1E1A33),
+              onRefresh: _loadData,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  _buildAppBar(),
+                  _buildSearchBar(),
+                  _buildCategorySection(),
+                  if (_searchQuery.isNotEmpty)
+                    _buildSearchResultSection(filteredBySearch)
+                  else ...[
+                    // Phần đề xuất ưu tiên lấy danh sách gợi ý AI của UserProvider cũ
+                    _buildRecommendedSection(userProvider.recommendedProducts.isNotEmpty
+                        ? userProvider.recommendedProducts
+                        : allProducts),
+                    _buildAllProductsSection(filteredBySearch),
+                  ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 90)),
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -328,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       expandedHeight: 180,
       floating: true,
       pinned: true,
-      backgroundColor: Colors.transparent, // Trong suốt để thấy nền Blur phía sau
+      backgroundColor: Colors.transparent,
       flexibleSpace: ClipRRect(
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
@@ -336,47 +355,47 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             centerTitle: true,
             title: !_isSearching
                 ? ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Color(0xFFD946EF), Color(0xFF8B5CF6)],
-                    ).createShader(bounds),
-                    child: const Text(
-                      'ShopEasy',
-                      style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1),
-                    ),
-                  )
+              shaderCallback: (bounds) => const LinearGradient(
+                colors: [Color(0xFFD946EF), Color(0xFF8B5CF6)],
+              ).createShader(bounds),
+              child: const Text(
+                'ShopEasy',
+                style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1),
+              ),
+            )
                 : null,
             background: !_isSearching
                 ? Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          const Color(0xFFD946EF).withOpacity(0.2),
-                          const Color(0xFF8B5CF6).withOpacity(0.1),
-                        ],
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    const Color(0xFFD946EF).withOpacity(0.2),
+                    const Color(0xFF8B5CF6).withOpacity(0.1),
+                  ],
+                ),
+              ),
+              child: const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.bolt, size: 45, color: Color(0xFFD946EF)),
+                    SizedBox(height: 8),
+                    Text(
+                      'PREMIUM CYBER SALE\nCloud & Local Synchronized',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.5,
                       ),
                     ),
-                    child: const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.bolt, size: 45, color: Color(0xFFD946EF)),
-                          SizedBox(height: 8),
-                          Text(
-                            'PREMIUM CYBER SALE\nUp to 50% Off',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
+                  ],
+                ),
+              ),
+            )
                 : null,
           ),
         ),
@@ -419,9 +438,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFD946EF)),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.clear_rounded, color: Colors.white54),
-                          onPressed: _clearSearch,
-                        )
+                    icon: const Icon(Icons.clear_rounded, color: Colors.white54),
+                    onPressed: _clearSearch,
+                  )
                       : null,
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -434,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildCategorySection(ProductProvider provider) {
+  Widget _buildCategorySection() {
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,10 +464,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: Text(
               'Categories',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -462,8 +481,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 final category = _categories[index];
                 return CategoryChip(
                   label: category,
-                  isSelected: provider.selectedCategory == category,
-                  onTap: () => provider.filterByCategory(category),
+                  isSelected: _selectedCategory == category,
+                  onTap: () => _filterByCategory(category),
                 );
               },
             ),
@@ -510,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           mainAxisSpacing: 14,
         ),
         delegate: SliverChildBuilderDelegate(
-          (context, index) {
+              (context, index) {
             if (index >= products.length) return const SizedBox.shrink();
             final product = products[index];
             return ProductCard(
@@ -524,8 +543,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildRecommendedSection(ProductProvider provider) {
-    if (provider.recommendedProducts.isEmpty) {
+  Widget _buildRecommendedSection(List<Product> recommendedProducts) {
+    final recommended = recommendedProducts.take(5).toList();
+
+    if (recommended.isEmpty) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
 
@@ -541,9 +562,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 Text(
                   'Recommended for You',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
                 TextButton(
                   onPressed: () {},
@@ -558,9 +579,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              itemCount: provider.recommendedProducts.length,
+              itemCount: recommended.length,
               itemBuilder: (context, index) {
-                final product = provider.recommendedProducts[index];
+                final product = recommended[index];
                 return Container(
                   width: 165,
                   margin: const EdgeInsets.only(right: 14),
@@ -578,7 +599,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAllProductsSection(ProductProvider provider, List<Product> products) {
+  Widget _buildAllProductsSection(List<Product> products) {
     if (products.isEmpty) {
       return const SliverToBoxAdapter(
         child: Center(
@@ -606,7 +627,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           mainAxisSpacing: 14,
         ),
         delegate: SliverChildBuilderDelegate(
-          (context, index) {
+              (context, index) {
             if (index >= products.length) return const SizedBox.shrink();
             final product = products[index];
             return ProductCard(

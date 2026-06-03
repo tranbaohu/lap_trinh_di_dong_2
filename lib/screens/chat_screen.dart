@@ -1,118 +1,66 @@
 import 'package:flutter/material.dart';
-import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:provider/provider.dart';
+import 'package:doan_lttdd/provider/chat_provider.dart';
 import 'package:doan_lttdd/provider/auth_provider.dart';
 import 'package:doan_lttdd/models/message_model.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:io';
+import 'package:intl/intl.dart';
 
-class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+class UserChatScreen extends StatefulWidget {
+  const UserChatScreen({super.key});
 
   @override
-  State<ChatScreen> createState() => _ChatScreenState();
+  State<UserChatScreen> createState() => _UserChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
-  late IO.Socket socket;
+class _UserChatScreenState extends State<UserChatScreen> {
   final TextEditingController _messageController = TextEditingController();
-  final List<Message> _messages = [];
   final ScrollController _scrollController = ScrollController();
-  final ImagePicker _picker = ImagePicker();
-  bool _isConnected = false;
+  final String _adminId = 'admin'; // ID cố định nhận diện admin hệ thống
 
   @override
   void initState() {
     super.initState();
-    _connectSocket();
+    // Chờ Build hoàn tất rồi mới kích hoạt lắng nghe luồng dữ liệu
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initChat());
   }
 
-  void _connectSocket() {
-    try {
-      socket = IO.io('http://your-server-url.com', <String, dynamic>{
-        'transports': ['websocket'],
-        'autoConnect': false,
-      });
+  void _initChat() {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
 
-      socket.connect();
-
-      socket.on('connect', (_) {
-        setState(() {
-          _isConnected = true;
-        });
-        print('Connected to chat server');
-
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        if (authProvider.user != null) {
-          socket.emit('register', authProvider.user!.id);
-        }
-      });
-
-      socket.on('disconnect', (_) {
-        setState(() {
-          _isConnected = false;
-        });
-      });
-
-      socket.on('newMessage', (data) {
-        final message = Message.fromJson(data);
-        setState(() {
-          _messages.add(message);
-        });
-        _scrollToBottom();
-      });
-
-      socket.on('connect_error', (error) {
-        print('Connection error: $error');
-      });
-    } catch (e) {
-      print('Socket error: $e');
+    if (authProvider.user != null) {
+      chatProvider.listenUserMessages(authProvider.user!.id);
+      _scrollToBottom(isDelayed: true);
     }
   }
 
-  void _sendMessage() async {
-    if (_messageController.text.trim().isEmpty) return;
+  Future<void> _sendMessage() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty) return;
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final message = Message(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      senderId: authProvider.user!.id,
-      receiverId: 'admin', // Or support ID
-      content: _messageController.text,
-      timestamp: DateTime.now(),
+    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+
+    if (authProvider.user == null) return;
+
+    _messageController.clear();
+
+    await chatProvider.sendUserMessage(
+      userId: authProvider.user!.id,
+      userName: authProvider.user!.name,
+      adminId: _adminId,
+      content: text,
     );
 
-    if (_isConnected) {
-      socket.emit('sendMessage', message.toJson());
-      setState(() {
-        _messages.add(message);
-      });
-      _messageController.clear();
-      _scrollToBottom();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Not connected to chat server')),
-      );
-    }
+    _scrollToBottom();
   }
 
-  Future<void> _sendImage() async {
-    final pickedFile = await _picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
-      // Upload image to server and send message with image URL
-      // This requires additional implementation for file upload
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Image upload feature coming soon')),
-      );
-    }
-  }
-
-  void _scrollToBottom() {
-    Future.delayed(const Duration(milliseconds: 100), () {
+  void _scrollToBottom({bool isDelayed = false}) {
+    Future.delayed(Duration(milliseconds: isDelayed ? 300 : 50), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 250),
           curve: Curves.easeOut,
         );
       }
@@ -122,85 +70,81 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
+    final chatProvider = Provider.of<ChatProvider>(context);
+
+    if (authProvider.user == null) {
+      return const Scaffold(
+        body: Center(child: Text('Vui lòng đăng nhập để trò chuyện')),
+      );
+    }
+
+    // Tự động cuộn xuống cuối khi có tin nhắn mới đổ về Realtime
+    _scrollToBottom();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Customer Support'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            child: Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _isConnected ? Colors.green : Colors.red,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  _isConnected ? 'Online' : 'Offline',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ],
+        title: const Text('Hỗ Trợ Khách Hàng'),
+        backgroundColor: const Color(0xFF1E1A33),
+        elevation: 1,
       ),
       body: Column(
         children: [
+          // Khu vực hiển thị nội dung chat
           Expanded(
-            child: ListView.builder(
+            child: chatProvider.messages.isEmpty
+                ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.chat_bubble_outline, size: 70, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text('Chưa có tin nhắn nào', style: TextStyle(color: Colors.white70)),
+                  SizedBox(height: 6),
+                  Text('Hãy gửi tin nhắn để kết nối với bộ phận Admin nhé!', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                ],
+              ),
+            )
+                : ListView.builder(
               controller: _scrollController,
               padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
+              itemCount: chatProvider.messages.length,
               itemBuilder: (context, index) {
-                final message = _messages[index];
-                final isMe = message.senderId == authProvider.user?.id;
+                final message = chatProvider.messages[index];
+
+                // ĐỒNG BỘ LOGIC: Nếu tin nhắn KHÔNG PHẢI từ Admin -> là của User hiện tại (Hiện bên phải)
+                final isMe = !message.isFromAdmin;
 
                 return Align(
                   alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.75,
                     ),
                     decoration: BoxDecoration(
-                      color: isMe
-                          ? Theme.of(context).primaryColor
-                          : Colors.grey[300],
-                      borderRadius: BorderRadius.circular(16),
+                      color: isMe ? const Color(0xFFD946EF) : const Color(0xFF1E1A33),
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(16),
+                        topRight: const Radius.circular(16),
+                        bottomLeft: Radius.circular(isMe ? 16 : 0),
+                        bottomRight: Radius.circular(isMe ? 0 : 16),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (message.imageUrl != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Image.network(
-                              message.imageUrl!,
-                              width: 200,
-                              height: 150,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
                         Text(
                           message.content,
-                          style: TextStyle(
-                            color: isMe ? Colors.white : Colors.black,
-                          ),
+                          // SỬA LỖI MÀU CHỮ: Luôn hiện màu trắng để không bị tàng hình trên nền tối
+                          style: const TextStyle(color: Colors.white, fontSize: 14),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _formatTime(message.timestamp),
+                          DateFormat('HH:mm').format(message.timestamp),
                           style: TextStyle(
-                            fontSize: 10,
-                            color: isMe ? Colors.white70 : Colors.grey,
+                            fontSize: 9,
+                            color: isMe ? Colors.white70 : Colors.white38,
                           ),
                         ),
                       ],
@@ -210,45 +154,38 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
+
+          // Thanh nhập text tin nhắn
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withOpacity(0.1),
-                  spreadRadius: 1,
-                  blurRadius: 6,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
+            color: const Color(0xFF151126),
             child: Row(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.photo),
-                  onPressed: _sendImage,
-                ),
                 Expanded(
                   child: TextField(
                     controller: _messageController,
+                    style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      hintText: 'Type a message...',
+                      hintText: 'Nhập nội dung tin nhắn...',
+                      hintStyle: const TextStyle(color: Colors.white30),
+                      filled: true,
+                      fillColor: const Color(0xFF1E1A33),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                     ),
                     onSubmitted: (_) => _sendMessage(),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.send),
-                  onPressed: _sendMessage,
-                  color: Theme.of(context).primaryColor,
+                const SizedBox(width: 10),
+                CircleAvatar(
+                  backgroundColor: const Color(0xFFD946EF),
+                  child: IconButton(
+                    icon: const Icon(Icons.send, color: Colors.white, size: 18),
+                    onPressed: _sendMessage,
+                  ),
                 ),
               ],
             ),
@@ -258,13 +195,8 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  String _formatTime(DateTime time) {
-    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-  }
-
   @override
   void dispose() {
-    socket.disconnect();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();

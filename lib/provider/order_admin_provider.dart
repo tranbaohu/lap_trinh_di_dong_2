@@ -42,29 +42,29 @@ class OrderAdminProvider with ChangeNotifier {
           imageUrl: item['imageUrl'] ?? '',
         )).toList();
 
-        OrderStatus status = _parseStatus(orderData['status']);
-
         _orders.add(Order(
           id: orderData['id'],
           userId: orderData['userId'],
-          fullName: orderData['fullName'] ?? '',
-          phone: orderData['phone'] ?? '',
-          address: orderData['address'] ?? '',
           totalAmount: (orderData['totalAmount'] as num?)?.toDouble() ?? 0.0,
-          status: status,
-          paymentMethod: orderData['paymentMethod'] ?? 'COD',
+          status: _parseStatus(orderData['status']),
+          address: orderData['address'] ?? '',
+          paymentMethod: orderData['paymentMethod'] ?? '',
           createdAt: DateTime.parse(orderData['createdAt']),
           pointsUsed: orderData['pointsUsed'] ?? 0,
           pointsEarned: orderData['pointsEarned'] ?? 0,
           items: items,
+          fullName: orderData['fullName'] ?? '',
+          phone: orderData['phone'] ?? '',
         ));
       }
-    } catch (e) {
-      _errorMessage = e.toString();
-      print('Error fetching all orders: $e');
-    } finally {
+
       _isLoading = false;
       notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      print('Error fetching all orders: $e');
     }
   }
 
@@ -78,6 +78,8 @@ class OrderAdminProvider with ChangeNotifier {
         return OrderStatus.shipped;
       case 'delivered':
         return OrderStatus.delivered;
+      case 'paid':
+        return OrderStatus.paid;
       case 'cancelled':
         return OrderStatus.cancelled;
       default:
@@ -90,15 +92,16 @@ class OrderAdminProvider with ChangeNotifier {
     try {
       await _dbHelper.update(
         'orders',
-        {'status': newStatus.name},
+        {'status': newStatus.name}, // Lưu bằng tên enum dạng chữ (ví dụ: 'paid')
         where: 'id = ?',
         whereArgs: [orderId],
       );
 
-      // Cập nhật trong list
+      // Cập nhật trạng thái ngay trong bộ nhớ danh sách cục bộ
       final index = _orders.indexWhere((o) => o.id == orderId);
       if (index != -1) {
         _orders[index].status = newStatus;
+        // Gọi notifyListeners() cực kỳ quan trọng để Analytics và Dashboard tự động tính lại tiền
         notifyListeners();
       }
       return true;
@@ -106,12 +109,5 @@ class OrderAdminProvider with ChangeNotifier {
       print('Error updating order status: $e');
       return false;
     }
-  }
-  // Thêm đơn hàng mới từ User vào danh sách của Admin
-    /// Thêm đơn hàng mới từ User (rất quan trọng)
-  void addOrder(Order order) {
-    _orders.insert(0, order); // Thêm lên đầu danh sách
-    notifyListeners();
-    print('✅ Admin: Đã nhận đơn hàng mới #${order.id}');
   }
 }

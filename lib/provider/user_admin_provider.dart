@@ -1,131 +1,120 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:doan_lttdd/models/user_model.dart';
 import 'package:doan_lttdd/database/database_helper.dart';
- 
+
 class UserAdminProvider with ChangeNotifier {
+  static const String _webUsersKey = 'users';
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
-  
+
   List<User> _users = [];
   bool _isLoading = false;
   String? _errorMessage;
   User? _selectedUser;
- 
-  // Getters
+
   List<User> get users => _users;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   User? get selectedUser => _selectedUser;
- 
+
   UserAdminProvider() {
     _init();
   }
- 
+
   Future<void> _init() async {
     await fetchUsers();
   }
- 
-  /// Fetch all users - từ database
+
+  Future<List<Map<String, dynamic>>> _loadWebUserMaps() async {
+    final prefs = await SharedPreferences.getInstance();
+    final rawUsers = prefs.getStringList(_webUsersKey) ?? [];
+    return rawUsers
+        .map((raw) => Map<String, dynamic>.from(json.decode(raw)))
+        .toList();
+  }
+
+  Future<void> _saveWebUserMaps(List<Map<String, dynamic>> users) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _webUsersKey,
+      users.map((user) => json.encode(user)).toList(),
+    );
+  }
+
+  bool _isNormalUser(Map<String, dynamic> data) {
+    return (data['role']?.toString() ?? 'user') == 'user';
+  }
+
+  String _normalizeEmail(String email) => email.trim().toLowerCase();
+
+  Future<Map<String, dynamic>?> _findStoredUserMap(String userId) async {
+    if (kIsWeb) {
+      final users = await _loadWebUserMaps();
+      try {
+        return users.firstWhere((user) => user['id']?.toString() == userId);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final rows = await _dbHelper.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: [userId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+  }
+
+  Map<String, dynamic> _userToStoredMap(User user, {String? password}) {
+    final data = user.toJson();
+    if (password != null) {
+      data['password'] = password;
+    }
+    return data;
+  }
+
   Future<void> fetchUsers() async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
- 
+
     try {
-      // ✨ Lấy users từ database thực
-      final userData = await _dbHelper.query('users');
-      
-      if (userData.isNotEmpty) {
-        // Nếu database có data, dùng data đó
-        _users = userData.map((data) => User.fromJson(data)).toList();
-      } else {
-        // Nếu database trống, dùng mock data
-        _users = [
-          User(
-            id: 'u1',
-            email: 'test@gmail.com',
-            name: 'Test User',
-            avatarUrl: '',
-            points: 100,
-            phone: '0123456789',
-            address: 'Hồ Chí Minh',
-            role: 'user',
-            isActive: true,
-            createdAt: DateTime.now().subtract(const Duration(days: 5)),
-          ),
-          User(
-            id: 'u2',
-            email: 'john@gmail.com',
-            name: 'John Doe',
-            avatarUrl: '',
-            points: 250,
-            phone: '0987654321',
-            address: 'Hà Nội',
-            role: 'user',
-            isActive: true,
-            createdAt: DateTime.now().subtract(const Duration(days: 10)),
-          ),
-          User(
-            id: 'u3',
-            email: 'jane@gmail.com',
-            name: 'Jane Smith',
-            avatarUrl: '',
-            points: 500,
-            phone: '0912345678',
-            address: 'Đà Nẵng',
-            role: 'user',
-            isActive: false,
-            createdAt: DateTime.now().subtract(const Duration(days: 20)),
-          ),
-        ];
-      }
- 
+      final userData = kIsWeb
+          ? (await _loadWebUserMaps()).where(_isNormalUser).toList()
+          : await _dbHelper.getAllUsersForAdmin();
+
+      _users = userData.map((data) => User.fromJson(data)).toList();
       _errorMessage = null;
     } catch (e) {
       _errorMessage = 'Failed to fetch users: $e';
       print('Fetch users error: $e');
-      
-      // Fallback to mock data nếu lỗi
-      _users = [
-        User(
-          id: 'u1',
-          email: 'test@gmail.com',
-          name: 'Test User',
-          avatarUrl: '',
-          points: 100,
-          phone: '0123456789',
-          address: 'Hồ Chí Minh',
-          role: 'user',
-          isActive: true,
-          createdAt: DateTime.now().subtract(const Duration(days: 5)),
-        ),
-      ];
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
- 
-  /// ✨ Refresh users từ database (gọi khi cần cập nhật)
+
   Future<void> refreshUsers() async {
     await fetchUsers();
   }
- 
-  /// Get user by id
+
   User? getUserById(String id) {
     try {
       return _users.firstWhere((user) => user.id == id);
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
- 
-  /// Select user for detail view
+
   void selectUser(User user) {
     _selectedUser = user;
     notifyListeners();
   }
- 
-  /// Add new user
+
   Future<bool> addUser({
     required String email,
     required String name,
@@ -136,41 +125,65 @@ class UserAdminProvider with ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
- 
+
     try {
-      if (email.isEmpty || name.isEmpty) {
+      final cleanEmail = email.trim();
+      final cleanName = name.trim();
+      final cleanPassword = password?.trim() ?? '';
+
+      if (cleanEmail.isEmpty || cleanName.isEmpty) {
         _errorMessage = 'Email and name are required';
         return false;
       }
- 
-      if (_users.any((user) => user.email.toLowerCase() == email.toLowerCase())) {
+
+      if (cleanPassword.isEmpty || cleanPassword.length < 6) {
+        _errorMessage = 'Password must be at least 6 characters';
+        return false;
+      }
+
+      final normalizedEmail = _normalizeEmail(cleanEmail);
+      final exists = kIsWeb
+          ? (await _loadWebUserMaps()).any(
+              (user) => _normalizeEmail(user['email']?.toString() ?? '') == normalizedEmail,
+            )
+          : (await _dbHelper.query(
+              'users',
+              where: 'LOWER(TRIM(email)) = ?',
+              whereArgs: [normalizedEmail],
+              limit: 1,
+            ))
+              .isNotEmpty;
+
+      if (exists) {
         _errorMessage = 'Email already exists';
         return false;
       }
- 
+
       final newUser = User(
         id: 'u${DateTime.now().millisecondsSinceEpoch}',
-        email: email,
-        name: name,
-        phone: phone ?? '',
-        address: address ?? '',
+        email: cleanEmail,
+        name: cleanName,
+        phone: phone?.trim() ?? '',
+        address: address?.trim() ?? '',
         role: 'user',
         isActive: true,
         createdAt: DateTime.now(),
         avatarUrl: '',
         points: 0,
       );
- 
-      // ✨ Lưu vào database
-      try {
-        await _dbHelper.insert('users', newUser.toJson());
-      } catch (e) {
-        print('Database insert error: $e');
+
+      final userMap = _userToStoredMap(newUser, password: cleanPassword);
+
+      if (kIsWeb) {
+        final users = await _loadWebUserMaps();
+        users.add(userMap);
+        await _saveWebUserMaps(users);
+      } else {
+        await _dbHelper.insert('users', userMap);
       }
- 
+
       _users.add(newUser);
       _errorMessage = null;
-      notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = 'Failed to add user: $e';
@@ -181,8 +194,7 @@ class UserAdminProvider with ChangeNotifier {
       notifyListeners();
     }
   }
- 
-  /// Update user
+
   Future<bool> updateUser({
     required String userId,
     required String name,
@@ -194,162 +206,220 @@ class UserAdminProvider with ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
- 
+
     try {
-      if (name.isEmpty || email.isEmpty) {
+      final cleanEmail = email.trim();
+      final cleanName = name.trim();
+
+      if (cleanName.isEmpty || cleanEmail.isEmpty) {
         _errorMessage = 'Name and email are required';
-        _isLoading = false;
-        notifyListeners();
         return false;
       }
- 
-      // Find user index
+
       final index = _users.indexWhere((user) => user.id == userId);
       if (index == -1) {
         _errorMessage = 'User not found';
-        _isLoading = false;
-        notifyListeners();
         return false;
       }
- 
-      // Check email not used by other users
-      if (_users.any((user) =>
-          user.email == email && user.id != userId)) {
+
+      final normalizedEmail = _normalizeEmail(cleanEmail);
+      final emailUsed = kIsWeb
+          ? (await _loadWebUserMaps()).any(
+              (user) =>
+                  user['id']?.toString() != userId &&
+                  _normalizeEmail(user['email']?.toString() ?? '') == normalizedEmail,
+            )
+          : (await _dbHelper.query(
+              'users',
+              where: 'LOWER(TRIM(email)) = ? AND id != ?',
+              whereArgs: [normalizedEmail, userId],
+              limit: 1,
+            ))
+              .isNotEmpty;
+
+      if (emailUsed) {
         _errorMessage = 'Email already used by another user';
-        _isLoading = false;
-        notifyListeners();
         return false;
       }
- 
-      // Update user
-      final user = _users[index];
-      user.name = name;
-      user.phone = phone;
-      user.address = address;
-      if (isActive != null) {
-        user.isActive = isActive;
-      }
- 
-      // ✨ Cập nhật database
-      try {
-        await _dbHelper.update(
+
+      final current = _users[index];
+      final storedUser = await _findStoredUserMap(userId);
+      final password = storedUser?['password']?.toString();
+      final updatedUser = User(
+        id: current.id,
+        email: cleanEmail,
+        name: cleanName,
+        avatarUrl: current.avatarUrl,
+        points: current.points,
+        phone: phone?.trim() ?? '',
+        address: address?.trim() ?? '',
+        role: current.role,
+        isActive: isActive ?? current.isActive,
+        createdAt: current.createdAt,
+      );
+      final updatedMap = _userToStoredMap(updatedUser, password: password);
+
+      if (kIsWeb) {
+        final users = await _loadWebUserMaps();
+        final storedIndex = users.indexWhere((user) => user['id']?.toString() == userId);
+        if (storedIndex == -1) {
+          _errorMessage = 'User not found';
+          return false;
+        }
+        users[storedIndex] = updatedMap;
+        await _saveWebUserMaps(users);
+      } else {
+        final updatedCount = await _dbHelper.update(
           'users',
-          user.toJson(),
+          updatedMap,
           where: 'id = ?',
           whereArgs: [userId],
         );
-      } catch (e) {
-        print('Database update error: $e');
+        if (updatedCount == 0) {
+          _errorMessage = 'User not found';
+          return false;
+        }
       }
- 
-      _users[index] = user;
-      _selectedUser = user;
+
+      _users[index] = updatedUser;
+      _selectedUser = updatedUser;
       _errorMessage = null;
- 
-      notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = 'Failed to update user: $e';
       print('Update user error: $e');
-      notifyListeners();
       return false;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
- 
-  /// Delete user
+
   Future<bool> deleteUser(String userId) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
- 
+
     try {
       final index = _users.indexWhere((user) => user.id == userId);
       if (index == -1) {
         _errorMessage = 'User not found';
-        _isLoading = false;
-        notifyListeners();
         return false;
       }
- 
-      // ✨ Xóa từ database
-      try {
-        await _dbHelper.delete(
-          'users',
-          where: 'id = ?',
-          whereArgs: [userId],
-        );
-      } catch (e) {
-        print('Database delete error: $e');
+
+      if (_users[index].role != 'user') {
+        _errorMessage = 'Cannot delete admin account';
+        return false;
       }
- 
+
+      if (kIsWeb) {
+        final users = await _loadWebUserMaps();
+        final beforeLength = users.length;
+        users.removeWhere(
+          (user) => user['id']?.toString() == userId && _isNormalUser(user),
+        );
+        if (users.length == beforeLength) {
+          _errorMessage = 'User not found';
+          return false;
+        }
+        await _saveWebUserMaps(users);
+      } else {
+        final deletedCount = await _dbHelper.delete(
+          'users',
+          where: 'id = ? AND role = ?',
+          whereArgs: [userId, 'user'],
+        );
+        if (deletedCount == 0) {
+          _errorMessage = 'User not found';
+          return false;
+        }
+      }
+
       _users.removeAt(index);
-      _selectedUser = null;
+      if (_selectedUser?.id == userId) {
+        _selectedUser = null;
+      }
       _errorMessage = null;
- 
-      notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = 'Failed to delete user: $e';
       print('Delete user error: $e');
-      notifyListeners();
       return false;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
- 
-  /// Toggle user active status
+
   Future<bool> toggleUserStatus(String userId) async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
- 
+
     try {
       final index = _users.indexWhere((user) => user.id == userId);
       if (index == -1) {
         _errorMessage = 'User not found';
-        _isLoading = false;
-        notifyListeners();
         return false;
       }
- 
-      final user = _users[index];
-      user.isActive = !user.isActive;
- 
-      // ✨ Cập nhật database
-      try {
-        await _dbHelper.update(
-          'users',
-          user.toJson(),
-          where: 'id = ?',
-          whereArgs: [userId],
+
+      final current = _users[index];
+      final storedUser = await _findStoredUserMap(userId);
+      final password = storedUser?['password']?.toString();
+      final updatedUser = User(
+        id: current.id,
+        email: current.email,
+        name: current.name,
+        avatarUrl: current.avatarUrl,
+        points: current.points,
+        phone: current.phone,
+        address: current.address,
+        role: current.role,
+        isActive: !current.isActive,
+        createdAt: current.createdAt,
+      );
+      final updatedMap = _userToStoredMap(updatedUser, password: password);
+
+      if (kIsWeb) {
+        final users = await _loadWebUserMaps();
+        final storedIndex = users.indexWhere(
+          (user) => user['id']?.toString() == userId && _isNormalUser(user),
         );
-      } catch (e) {
-        print('Database update error: $e');
+        if (storedIndex == -1) {
+          _errorMessage = 'User not found';
+          return false;
+        }
+        users[storedIndex] = updatedMap;
+        await _saveWebUserMaps(users);
+      } else {
+        final updatedCount = await _dbHelper.update(
+          'users',
+          updatedMap,
+          where: 'id = ? AND role = ?',
+          whereArgs: [userId, 'user'],
+        );
+        if (updatedCount == 0) {
+          _errorMessage = 'User not found';
+          return false;
+        }
       }
- 
-      _users[index] = user;
- 
+
+      _users[index] = updatedUser;
       if (_selectedUser?.id == userId) {
-        _selectedUser = user;
+        _selectedUser = updatedUser;
       }
- 
-      notifyListeners();
+      _errorMessage = null;
       return true;
     } catch (e) {
       _errorMessage = 'Failed to toggle user status: $e';
-      notifyListeners();
+      print('Toggle user status error: $e');
       return false;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
- 
-  /// Clear error
+
   void clearError() {
     _errorMessage = null;
     notifyListeners();

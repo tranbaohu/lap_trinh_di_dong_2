@@ -55,12 +55,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
       category: _categoryController.text.trim(),
       brand: _brandController.text.trim(),
       stock: int.parse(_stockController.text),
-      images: _imageUrlController.text.trim().isEmpty
-          ? null
-          : [_imageUrlController.text.trim()],
+      imageUrl: _imageUrlController.text.trim(),
     );
 
     if (success) {
+      // Refresh product list after adding
+      await productProvider.refreshProducts();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Product initialized successfully', style: TextStyle(color: Colors.white)),

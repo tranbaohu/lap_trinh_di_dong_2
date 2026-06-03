@@ -34,5 +34,39 @@
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+  <script>
+      // Cấu hình thông số Database chat-b1e84 của bạn trực tiếp cho trình duyệt Web
+      const firebaseConfig = {
+        apiKey: "AIzaSyBvK3gBetSxKYSvsZe25oTWJNfKOVXWep0",
+        authDomain: "chat-b1e84.firebaseapp.com",
+        databaseURL: "https://chat-b1e84-default-rtdb.firebaseio.com/",
+        projectId: "chat-b1e84",
+        storageBucket: "chat-b1e84.firebasestorage.app",
+        messagingSenderId: "411477698947",
+        appId: "1:411477698947:web:afe5f1422681477c8feeb6",
+        measurementId: "G-DTEGHBMJVG"
+      };
+      // Khởi tạo Firebase cho Web
+      firebase.initializeApp(firebaseConfig);
+  </script>
+
+  <script src="flutter.js" defer></script>
+  <script>
+      window.addEventListener('load', function(ev) {
+        _flutter.loader.loadEntrypoint({
+          serviceWorker: {
+            serviceWorkerVersion: serviceWorkerVersion,
+          },
+          onEntrypointLoaded: function(engineInitializer) {
+            engineInitializer.initializeEngine().then(function(appRunner) {
+              appRunner.runApp();
+            });
+          }
+        });
+      });
+  </script>
 </body>
 </html>
